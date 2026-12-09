@@ -1,0 +1,952 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+<title>Johnny Live2D — インタラクティブLive2Dアバター</title>
+<meta name="description" content="指やマウスで視線・顔・髪がリアルタイムに動くLive2Dアバター。表情切替、おしゃべりデモ、マイク連動リップシンク、OBS用グリーンバック、動画録画に対応。" />
+<meta property="og:type" content="website" />
+<meta property="og:url" content="https://johnnymaeta.github.io/johnny-live2d/" />
+<meta property="og:title" content="Johnny Live2D — 指やマウスで動くLive2Dアバター" />
+<meta property="og:description" content="写真から作ったインタラクティブLive2Dアバター。マウスや指で顔を動かしたり、笑顔・ウインク・マイク口パクで遊べます。" />
+<meta property="og:image" content="https://johnnymaeta.github.io/johnny-live2d/ogp.png" />
+<meta property="og:image:width" content="1200" />
+<meta property="og:image:height" content="630" />
+<meta name="twitter:card" content="summary_large_image" />
+<meta name="twitter:title" content="Johnny Live2D — 指やマウスで動くLive2Dアバター" />
+<meta name="twitter:description" content="指やマウスで視線・顔・金髪ウェーブが動くLive2Dアバター。表情切替やマイク口パクも試せます。" />
+<meta name="twitter:image" content="https://johnnymaeta.github.io/johnny-live2d/ogp.png" />
+<link rel="icon" type="image/png" href="favicon.png" />
+<style>
+  :root {
+    --bg: #0b1120;
+    --bg2: #111a2e;
+    --card: rgba(19, 29, 51, 0.78);
+    --border: rgba(148, 163, 184, 0.22);
+    --text: #f1f5f9;
+    --muted: #94a3b8;
+    --accent: #38bdf8;
+    --accent-bg: #0284c7;
+    --green: #10b981;
+    --danger: #ef4444;
+  }
+  * { box-sizing: border-box; }
+  html, body {
+    margin: 0; padding: 0;
+    background: radial-gradient(circle at 20% 0%, #172554 0%, var(--bg) 52%, #070b14 100%);
+    color: var(--text);
+    font-family: -apple-system, BlinkMacSystemFont, "Hiragino Kaku Gothic ProN", "Hiragino Sans", "Yu Gothic", sans-serif;
+    min-height: 100dvh;
+    -webkit-font-smoothing: antialiased;
+  }
+  .wrap {
+    max-width: 1060px;
+    margin: 0 auto;
+    padding: 16px 16px 36px;
+  }
+  header {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    margin-bottom: 16px;
+  }
+  .brand {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+  }
+  .brand img {
+    width: 38px; height: 38px;
+    border-radius: 50%;
+    border: 2px solid rgba(125, 211, 252, 0.5);
+  }
+  .brand h1 {
+    margin: 0;
+    font-size: 18px;
+    font-weight: 700;
+    letter-spacing: 0.01em;
+  }
+  .brand p {
+    margin: 2px 0 0;
+    font-size: 12px;
+    color: var(--muted);
+  }
+  .top-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+  }
+  .btn {
+    appearance: none;
+    border: 1px solid var(--border);
+    background: rgba(30, 41, 59, 0.8);
+    color: var(--text);
+    font-size: 13px;
+    font-weight: 600;
+    padding: 8px 10px;
+    border-radius: 10px;
+    cursor: pointer;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 5px;
+    min-width: 0;
+    white-space: nowrap;
+    text-decoration: none;
+    transition: transform 0.1s ease, background 0.15s ease, border-color 0.15s ease;
+  }
+  @media (max-width: 480px) {
+    .btn { font-size: 12px; padding: 8px 6px; gap: 4px; }
+    .wrap { padding: 12px 12px 28px; }
+  }
+  .btn:hover { background: rgba(51, 65, 85, 0.9); border-color: rgba(125, 211, 252, 0.45); }
+  .btn:active { transform: scale(0.97); }
+  .btn.active, .btn.primary {
+    background: var(--accent-bg);
+    border-color: var(--accent);
+    color: #fff;
+  }
+  .btn.success {
+    background: #059669;
+    border-color: #34d399;
+    color: #fff;
+  }
+  .btn.recording {
+    background: var(--danger);
+    border-color: #fca5a5;
+    color: #fff;
+  }
+  .layout {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 16px;
+    align-items: start;
+  }
+  @media (min-width: 860px) {
+    .layout { grid-template-columns: minmax(0, 1.25fr) minmax(300px, 0.85fr); gap: 20px; }
+  }
+  .stage-card {
+    position: relative;
+    width: 100%;
+    max-width: 100%;
+    min-width: 0;
+    aspect-ratio: 1 / 1;
+    margin: 0 auto;
+    border-radius: 20px;
+    overflow: hidden;
+    border: 1px solid var(--border);
+    box-shadow: 0 22px 50px rgba(0, 0, 0, 0.45);
+    background: #0f172a;
+  }
+  @media (min-width: 860px) {
+    .stage-card { max-width: 620px; }
+  }
+  #glCanvas {
+    width: 100%; height: 100%;
+    display: block;
+    touch-action: none;
+    cursor: grab;
+  }
+  #glCanvas:active { cursor: grabbing; }
+  .badge {
+    position: absolute;
+    padding: 5px 11px;
+    border-radius: 999px;
+    font-size: 12px;
+    font-weight: 600;
+    backdrop-filter: blur(10px);
+    -webkit-backdrop-filter: blur(10px);
+    background: rgba(15, 23, 42, 0.56);
+    color: #f8fafc;
+    pointer-events: none;
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+  }
+  .badge-tl { top: 12px; left: 12px; }
+  .badge-tr { top: 12px; right: 12px; }
+  .badge-rec {
+    top: 12px; left: 12px;
+    background: rgba(220, 38, 38, 0.9);
+    display: none;
+  }
+  .badge-rec.show { display: inline-flex; }
+  .dot {
+    width: 8px; height: 8px;
+    border-radius: 50%;
+    background: var(--green);
+  }
+  .stage-footer {
+    position: absolute;
+    left: 12px; right: 12px; bottom: 12px;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding: 6px 12px;
+    border-radius: 12px;
+    font-size: 12px;
+    background: rgba(15, 23, 42, 0.58);
+    backdrop-filter: blur(10px);
+    -webkit-backdrop-filter: blur(10px);
+    color: #e2e8f0;
+    pointer-events: none;
+  }
+  .panel-col {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    min-width: 0;
+  }
+  .card {
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: 16px;
+    padding: 14px;
+    min-width: 0;
+    backdrop-filter: blur(12px);
+    -webkit-backdrop-filter: blur(12px);
+  }
+  .card-title {
+    margin: 0 0 10px;
+    font-size: 12px;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.06em;
+    color: var(--muted);
+  }
+  .grid-2 { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+  .grid-3 { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+  .row-wrap { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px; }
+  details summary {
+    list-style: none;
+    cursor: pointer;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    font-size: 13px;
+    font-weight: 700;
+    color: var(--text);
+  }
+  details summary::-webkit-details-marker { display: none; }
+  .sliders {
+    margin-top: 12px;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    font-size: 12px;
+  }
+  .slider-row label { display: block; }
+  .slider-head {
+    display: flex;
+    justify-content: space-between;
+    margin-bottom: 4px;
+    color: #cbd5e1;
+  }
+  .mono { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-variant-numeric: tabular-nums; }
+  input[type="range"] {
+    width: 100%;
+    accent-color: var(--accent);
+    cursor: pointer;
+  }
+  .toggle-line {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 4px;
+  }
+  .loading-mask {
+    position: absolute;
+    inset: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    background: #0f172a;
+    color: var(--muted);
+    font-size: 14px;
+    z-index: 5;
+    transition: opacity 0.25s ease;
+  }
+  .loading-mask.done { display: none; }
+  footer {
+    margin-top: 22px;
+    text-align: center;
+    font-size: 12px;
+    color: var(--muted);
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <div class="brand">
+      <img src="favicon.png" alt="Johnny Live2D" />
+      <div>
+        <h1>Johnny Live2D</h1>
+        <p>画面をなぞると視線・顔・髪がリアルタイムに追従します</p>
+      </div>
+    </div>
+    <div class="top-actions">
+      <button id="btnMic" class="btn">🎤 マイク口パク</button>
+      <button id="btnRec" class="btn primary">● 動画保存</button>
+      <a id="btnShareX" class="btn" target="_blank" rel="noopener noreferrer">𝕏 シェア</a>
+    </div>
+  </header>
+
+  <div class="layout">
+    <div class="stage-card" id="stageWrap">
+      <div id="loadingMask" class="loading-mask">Live2Dモデルを読み込み中...</div>
+      <canvas id="glCanvas"></canvas>
+      <div id="hintBadge" class="badge badge-tl">👆 なぞって動かす</div>
+      <div id="recBadge" class="badge badge-rec">● REC <span id="recSec" class="mono">0.0s</span></div>
+      <div class="badge badge-tr"><span class="dot"></span>Live2D</div>
+      <div class="stage-footer">
+        <span id="modeLabel">自動追従モード</span>
+        <span id="fpsLabel" class="mono">60 fps</span>
+      </div>
+    </div>
+
+    <div class="panel-col">
+      <section class="card">
+        <h2 class="card-title">表情・リアクション</h2>
+        <div class="grid-2">
+          <button data-expr="neutral" class="btn expr-btn active">🙂 通常</button>
+          <button data-expr="smile" class="btn expr-btn">😄 満面の笑顔</button>
+          <button data-expr="wink" class="btn expr-btn">😉 ウインク</button>
+          <button id="btnTalk" class="btn">💬 おしゃべり</button>
+        </div>
+        <div class="grid-3" style="margin-top: 8px;">
+          <button id="btnBlinkNow" class="btn">👁 まばたき</button>
+          <button id="btnNod" class="btn">🙆 うなずく</button>
+          <button id="btnShake" class="btn">✨ 髪揺らし</button>
+        </div>
+      </section>
+
+      <section class="card">
+        <h2 class="card-title">背景シーン</h2>
+        <div class="grid-3">
+          <button data-bg="0" class="btn bg-btn active">🌴 プール夜景</button>
+          <button data-bg="1" class="btn bg-btn">🌌 スタジオ</button>
+          <button data-bg="2" class="btn bg-btn">🟢 OBS緑</button>
+        </div>
+      </section>
+
+      <section class="card">
+        <details id="paramDetails" open>
+          <summary>
+            <span>🎚 Live2D パラメータ調整</span>
+            <span style="font-size:12px; color:var(--muted);">開閉</span>
+          </summary>
+          <div class="sliders">
+            <div class="toggle-line">
+              <span style="color:var(--muted);">マウス / タッチ自動追従</span>
+              <label style="display:flex; align-items:center; gap:6px; cursor:pointer;">
+                <input id="chkAuto" type="checkbox" checked />
+                <span>ON</span>
+              </label>
+            </div>
+            <div class="slider-row">
+              <label>
+                <div class="slider-head"><span>ParamAngleX（左右）</span><span id="vAx" class="mono">0.00</span></div>
+                <input id="slAx" type="range" min="-1" max="1" step="0.01" value="0" />
+              </label>
+            </div>
+            <div class="slider-row">
+              <label>
+                <div class="slider-head"><span>ParamAngleY（上下）</span><span id="vAy" class="mono">0.00</span></div>
+                <input id="slAy" type="range" min="-1" max="1" step="0.01" value="0" />
+              </label>
+            </div>
+            <div class="slider-row">
+              <label>
+                <div class="slider-head"><span>ParamAngleZ（首かしげ）</span><span id="vAz" class="mono">0.00</span></div>
+                <input id="slAz" type="range" min="-1" max="1" step="0.01" value="0" />
+              </label>
+            </div>
+            <div class="slider-row">
+              <label>
+                <div class="slider-head"><span>ParamMouthOpenY（口）</span><span id="vMouth" class="mono">0.00</span></div>
+                <input id="slMouth" type="range" min="0" max="1" step="0.01" value="0" />
+              </label>
+            </div>
+            <div class="slider-row">
+              <label>
+                <div class="slider-head"><span>髪物理の揺れ強度</span><span id="vHair" class="mono">1.00x</span></div>
+                <input id="slHair" type="range" min="0" max="2" step="0.05" value="1.0" />
+              </label>
+            </div>
+          </div>
+        </details>
+      </section>
+    </div>
+  </div>
+
+  <footer>
+    WebGL 2.5D Mesh Deformer &amp; 2-Stage Spring Physics — Built for Johnny
+  </footer>
+</div>
+
+<script>
+const ASSET_PATHS = {
+  base: 'assets/base.webp',
+  bg: 'assets/bg_poolside.webp',
+  blink: 'assets/patch_blink.webp',
+  talk: 'assets/patch_talk.webp',
+  smile: 'assets/patch_smile.webp',
+  wink: 'assets/patch_wink.webp',
+  rects: {
+    blink: [0.33203125, 0.33203125, 0.66796875, 0.46875],
+    talk:  [0.390625, 0.48828125, 0.609375, 0.60546875],
+    smile: [0.3229166666666667, 0.3125, 0.6770833333333334, 0.6106770833333334],
+    wink:  [0.3229166666666667, 0.3125, 0.6770833333333334, 0.60546875]
+  }
+};
+
+// Collapse advanced sliders by default on narrow mobile screens
+if (window.innerWidth < 860) {
+  document.getElementById('paramDetails').removeAttribute('open');
+}
+
+// X Share URL
+const shareUrl = 'https://johnnymaeta.github.io/johnny-live2d/';
+const shareText = '写真からインタラクティブなLive2Dアバターを作りました！スマホやPCで画面をなぞると視線や髪が動きます✨';
+document.getElementById('btnShareX').href =
+  'https://x.com/intent/tweet?text=' + encodeURIComponent(shareText) + '&url=' + encodeURIComponent(shareUrl);
+
+(async function init() {
+  const canvas = document.getElementById('glCanvas');
+  const stageWrap = document.getElementById('stageWrap');
+  const loadingMask = document.getElementById('loadingMask');
+  const gl = canvas.getContext('webgl', { alpha: true, antialias: true, preserveDrawingBuffer: true });
+  if (!gl) {
+    loadingMask.textContent = 'このブラウザではWebGLが利用できません';
+    return;
+  }
+
+  function loadImg(src) {
+    return new Promise((res, rej) => {
+      const img = new Image();
+      img.onload = () => res(img);
+      img.onerror = () => rej(new Error('Failed to load ' + src));
+      img.src = src;
+    });
+  }
+  function createTex(img) {
+    const tex = gl.createTexture();
+    gl.bindTexture(gl.TEXTURE_2D, tex);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, img);
+    return tex;
+  }
+
+  let imgs;
+  try {
+    imgs = await Promise.all([
+      loadImg(ASSET_PATHS.base),
+      loadImg(ASSET_PATHS.bg),
+      loadImg(ASSET_PATHS.blink),
+      loadImg(ASSET_PATHS.talk),
+      loadImg(ASSET_PATHS.smile),
+      loadImg(ASSET_PATHS.wink),
+    ]);
+  } catch (e) {
+    loadingMask.textContent = 'アセットの読み込みに失敗しました';
+    console.error(e);
+    return;
+  }
+
+  const [texBase, texBg, texBlink, texTalk, texSmile, texWink] = imgs.map(createTex);
+  loadingMask.classList.add('done');
+
+  function compile(type, src) {
+    const s = gl.createShader(type);
+    gl.shaderSource(s, src);
+    gl.compileShader(s);
+    if (!gl.getShaderParameter(s, gl.COMPILE_STATUS)) console.error('SHADER:', gl.getShaderInfoLog(s));
+    return s;
+  }
+  function makeProgram(vs, fs) {
+    const p = gl.createProgram();
+    gl.attachShader(p, compile(gl.VERTEX_SHADER, vs));
+    gl.attachShader(p, compile(gl.FRAGMENT_SHADER, fs));
+    gl.linkProgram(p);
+    if (!gl.getProgramParameter(p, gl.LINK_STATUS)) console.error('LINK:', gl.getProgramInfoLog(p));
+    return p;
+  }
+
+  const bgProg = makeProgram(`
+    precision mediump float;
+    attribute vec2 aPos;
+    varying vec2 vUv;
+    void main() {
+      vUv = vec2(aPos.x * 0.5 + 0.5, 0.5 - aPos.y * 0.5);
+      gl_Position = vec4(aPos, 0.0, 1.0);
+    }
+  `, `
+    precision mediump float;
+    varying vec2 vUv;
+    uniform sampler2D uBg;
+    uniform vec2 uParallax;
+    uniform float uTime;
+    uniform int uBgMode;
+    float hash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
+    void main() {
+      if (uBgMode == 2) { gl_FragColor = vec4(0.0, 0.90, 0.25, 1.0); return; }
+      vec2 uv = (vUv - 0.5) * 0.92 + 0.5 + uParallax * 0.025;
+      vec3 col;
+      if (uBgMode == 0) {
+        col = texture2D(uBg, clamp(uv, 0.002, 0.998)).rgb;
+        if (vUv.y > 0.55) {
+          float wave = sin(vUv.x * 38.0 + uTime * 2.1) * cos(vUv.y * 42.0 - uTime * 1.4);
+          col += vec3(0.02, 0.05, 0.07) * max(wave, 0.0) * smoothstep(0.55, 0.85, vUv.y);
+        }
+      } else {
+        col = mix(vec3(0.07, 0.10, 0.20), vec3(0.15, 0.22, 0.36), vUv.y);
+        col += vec3(0.18, 0.26, 0.44) * exp(-length(vUv - vec2(0.5, 0.45)) * 2.4);
+      }
+      for (int i = 0; i < 12; i++) {
+        float fi = float(i);
+        vec2 seed = vec2(fi * 1.73, fi * 2.41);
+        float px = fract(hash(seed) + sin(uTime * 0.18 + fi) * 0.04);
+        float py = fract(hash(seed + 5.1) - uTime * (0.02 + 0.015 * hash(seed + 2.0)));
+        float r = 0.006 + 0.014 * hash(seed + 9.2);
+        float b = smoothstep(r, 0.0, length(vUv - vec2(px, py)));
+        col += vec3(0.76, 0.89, 1.0) * b * 0.26 * (0.45 + 0.55 * sin(uTime * 2.5 + fi * 3.1));
+      }
+      float vig = 1.0 - smoothstep(0.55, 1.15, length(vUv - 0.5));
+      col *= mix(0.80, 1.0, vig);
+      gl_FragColor = vec4(col, 1.0);
+    }
+  `);
+
+  const charProg = makeProgram(`
+    precision mediump float;
+    attribute vec2 aUv;
+    varying vec2 vUv;
+    uniform float uAngleX, uAngleY, uAngleZ, uBodyX, uBreath, uHairX, uHairY, uHairTipX, uBlink, uTalk, uTime, uHairAmp;
+    float gauss2(vec2 p, vec2 c, vec2 r) { vec2 d = (p - c) / r; return exp(-dot(d, d)); }
+    void main() {
+      vec2 uv = aUv; vUv = uv; vec2 pos = uv;
+      float bodyW = smoothstep(0.58, 0.78, uv.y);
+      pos.y -= uBreath * 0.009 * (1.0 - smoothstep(0.95, 1.0, uv.y));
+      pos.x += uBodyX * 0.018 * (1.0 - uv.y * 0.45);
+      pos.x += (uv.x - 0.504) * uBreath * 0.009 * bodyW;
+
+      float centerNeck = smoothstep(0.72, 0.57, uv.y);
+      float sideHairArea = smoothstep(0.86, 0.56, uv.y) * smoothstep(0.11, 0.22, abs(uv.x - 0.504));
+      float headW = clamp(max(centerNeck, sideHairArea * 0.92), 0.0, 1.0);
+
+      float faceDome = gauss2(uv, vec2(0.504, 0.445), vec2(0.18, 0.22));
+      float noseBoost = gauss2(uv, vec2(0.504, 0.475), vec2(0.065, 0.075));
+      float faceDepth = clamp(faceDome + 0.28 * noseBoost, 0.0, 1.25);
+
+      float sideOuter = smoothstep(0.14, 0.29, abs(uv.x - 0.504)) * smoothstep(0.86, 0.25, uv.y);
+      float topOuter = smoothstep(0.28, 0.13, uv.y);
+      float backParallax = clamp(sideOuter * 0.85 + topOuter * 0.35, 0.0, 1.0) * (1.0 - faceDome);
+
+      pos.x += uAngleX * (0.048 * faceDepth - 0.016 * backParallax) + uAngleX * 0.013 * headW;
+      pos.y += uAngleY * (0.040 * faceDepth - 0.013 * backParallax) + uAngleY * 0.011 * headW;
+
+      float fx = uv.x - 0.504, fy = uv.y - 0.445;
+      pos.x -= fx * fx * uAngleX * 0.28 * faceDome;
+      pos.y -= fy * fy * uAngleY * 0.24 * faceDome;
+      pos.y += fx * uAngleX * uAngleY * 0.03 * faceDome;
+
+      vec2 pivot = vec2(0.504, 0.665);
+      float theta = uAngleZ * 0.185 * headW;
+      float c = cos(theta), s = sin(theta);
+      vec2 rel = pos - pivot;
+      pos = pivot + vec2(rel.x * c - rel.y * s, rel.x * s + rel.y * c);
+
+      pos.y += uTalk * 0.011 * gauss2(uv, vec2(0.504, 0.575), vec2(0.095, 0.065));
+      float eyeLW = gauss2(uv, vec2(0.431, 0.398), vec2(0.045, 0.025));
+      float eyeRW = gauss2(uv, vec2(0.578, 0.398), vec2(0.045, 0.025));
+      pos.y += uBlink * 0.0045 * (eyeLW + eyeRW) * sign(0.398 - uv.y);
+
+      float hairSide = smoothstep(0.135, 0.24, abs(uv.x - 0.504)) * smoothstep(0.18, 0.36, uv.y) * smoothstep(0.89, 0.74, uv.y);
+      float hairLen = clamp((uv.y - 0.24) / 0.56, 0.0, 1.0);
+      float hairLenSq = hairLen * hairLen;
+      float breeze = sin(uTime * 1.9 + uv.y * 7.5 + uv.x * 4.0) * 0.0048;
+      pos.x += hairSide * uHairAmp * (uHairX * 0.036 * hairLen + uHairTipX * 0.034 * hairLenSq + breeze * hairLen);
+      pos.y += hairSide * uHairAmp * (uHairY * 0.019 * hairLen + abs(uHairX) * 0.008 * hairLenSq);
+
+      float bangsW = gauss2(uv, vec2(0.504, 0.195), vec2(0.18, 0.085));
+      pos.x += bangsW * uHairAmp * (uHairX * 0.012 + sin(uTime * 1.6) * 0.002);
+
+      float bottomPin = smoothstep(0.92, 1.0, uv.y);
+      pos.y = mix(pos.y, uv.y + 0.02, bottomPin);
+
+      float scale = 1.03;
+      gl_Position = vec4((pos.x - 0.5) * 2.0 * scale, (0.5 - pos.y) * 2.0 * scale - 0.02, 0.0, 1.0);
+    }
+  `, `
+    precision mediump float;
+    varying vec2 vUv;
+    uniform sampler2D uBase, uBlinkTex, uTalkTex, uSmileTex, uWinkTex;
+    uniform vec4 uBlinkRect, uTalkRect, uSmileRect, uWinkRect;
+    uniform float uBlink, uTalk, uSmile, uWink, uAngleX, uAngleY;
+    uniform vec2 uEyeLook;
+
+    vec4 samplePatch(sampler2D tex, vec4 rect, vec2 uv) {
+      if (uv.x < rect.x || uv.x > rect.z || uv.y < rect.y || uv.y > rect.w) return vec4(0.0);
+      return texture2D(tex, (uv - rect.xy) / (rect.zw - rect.xy));
+    }
+
+    void main() {
+      vec2 uv = vUv;
+      float openEyeFactor = (1.0 - uBlink) * (1.0 - uSmile);
+      float maskL = smoothstep(1.0, 0.25, length((uv - vec2(0.428, 0.405)) / vec2(0.032, 0.020))) * openEyeFactor;
+      float maskR = smoothstep(1.0, 0.25, length((uv - vec2(0.579, 0.405)) / vec2(0.032, 0.020))) * openEyeFactor * (1.0 - uWink);
+      vec4 col = texture2D(uBase, uv - uEyeLook * vec2(0.0088, 0.0062) * (maskL + maskR));
+      if (col.a < 0.01) discard;
+
+      float effBlink = uBlink * (1.0 - uSmile) * (1.0 - uWink * 0.8);
+      if (effBlink > 0.005) { vec4 p = samplePatch(uBlinkTex, uBlinkRect, uv); col.rgb = mix(col.rgb, p.rgb, p.a * effBlink); }
+      float effTalk = uTalk * (1.0 - uSmile * 0.85);
+      if (effTalk > 0.005) { vec4 p = samplePatch(uTalkTex, uTalkRect, uv); col.rgb = mix(col.rgb, p.rgb, p.a * effTalk); }
+      if (uSmile > 0.005) { vec4 p = samplePatch(uSmileTex, uSmileRect, uv); col.rgb = mix(col.rgb, p.rgb, p.a * uSmile); }
+      if (uWink > 0.005) { vec4 p = samplePatch(uWinkTex, uWinkRect, uv); col.rgb = mix(col.rgb, p.rgb, p.a * uWink); }
+
+      float inGlass = max(
+        smoothstep(1.0, 0.82, length((uv - vec2(0.422, 0.422)) / vec2(0.056, 0.050))),
+        smoothstep(1.0, 0.82, length((uv - vec2(0.584, 0.422)) / vec2(0.056, 0.050)))
+      );
+      if (inGlass > 0.01) {
+        float sweep = (uv.x * 1.1 + uv.y * 0.75) - (0.78 + uAngleX * 0.065 + uAngleY * 0.04);
+        float sheen = exp(-pow(sweep * 26.0, 2.0)) + exp(-pow((sweep - 0.045) * 48.0, 2.0)) * 0.5;
+        col.rgb += vec3(0.92, 0.97, 1.0) * sheen * inGlass * 0.11;
+      }
+      gl_FragColor = col;
+    }
+  `);
+
+  const bgBuf = gl.createBuffer();
+  gl.bindBuffer(gl.ARRAY_BUFFER, bgBuf);
+  gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1,-1, 1,-1, -1,1, 1,1]), gl.STATIC_DRAW);
+
+  const GRID = 64;
+  const verts = [], indices = [];
+  for (let y = 0; y <= GRID; y++) for (let x = 0; x <= GRID; x++) verts.push(x / GRID, y / GRID);
+  for (let y = 0; y < GRID; y++) for (let x = 0; x < GRID; x++) {
+    const i = y * (GRID + 1) + x;
+    indices.push(i, i+1, i+GRID+1, i+1, i+GRID+2, i+GRID+1);
+  }
+  const meshVbo = gl.createBuffer();
+  gl.bindBuffer(gl.ARRAY_BUFFER, meshVbo);
+  gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(verts), gl.STATIC_DRAW);
+  const meshIbo = gl.createBuffer();
+  gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, meshIbo);
+  gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, new Uint16Array(indices), gl.STATIC_DRAW);
+
+  const state = {
+    auto: true, pointerActive: false, lastPointerTime: 0,
+    targetX: 0, targetY: 0,
+    angleX: 0, angleY: 0, angleZ: 0, bodyX: 0, eyeX: 0, eyeY: 0,
+    hairX: 0, hairVx: 0, hairTipX: 0, hairTipVx: 0, hairY: 0, hairVy: 0,
+    hairAmp: 1.0,
+    exprMode: 'neutral', smile: 0, wink: 0,
+    blink: 0, nextBlink: 1.8, blinkPhase: -1,
+    talkMode: false, talk: 0, manualMouth: 0,
+    nodTimer: 0, bgMode: 0,
+    micActive: false,
+  };
+
+  const chkAuto = document.getElementById('chkAuto');
+  const slAx = document.getElementById('slAx'), slAy = document.getElementById('slAy'), slAz = document.getElementById('slAz');
+  const slMouth = document.getElementById('slMouth'), slHair = document.getElementById('slHair');
+  const vAx = document.getElementById('vAx'), vAy = document.getElementById('vAy'), vAz = document.getElementById('vAz');
+  const vMouth = document.getElementById('vMouth'), vHair = document.getElementById('vHair');
+  const modeLabel = document.getElementById('modeLabel');
+
+  chkAuto.addEventListener('change', () => {
+    state.auto = chkAuto.checked;
+    modeLabel.textContent = state.auto ? '自動追従モード' : '手動パラメータモード';
+  });
+  [slAx, slAy, slAz].forEach(sl => sl.addEventListener('input', () => {
+    chkAuto.checked = false; state.auto = false;
+    modeLabel.textContent = '手動パラメータモード';
+  }));
+  slMouth.addEventListener('input', () => { state.manualMouth = parseFloat(slMouth.value); });
+  slHair.addEventListener('input', () => { state.hairAmp = parseFloat(slHair.value); vHair.textContent = state.hairAmp.toFixed(2) + 'x'; });
+
+  const exprBtns = document.querySelectorAll('.expr-btn');
+  exprBtns.forEach(b => b.addEventListener('click', () => {
+    state.exprMode = b.dataset.expr;
+    exprBtns.forEach(x => x.classList.toggle('active', x === b));
+  }));
+
+  const bgBtns = document.querySelectorAll('.bg-btn');
+  bgBtns.forEach(b => b.addEventListener('click', () => {
+    state.bgMode = parseInt(b.dataset.bg, 10);
+    bgBtns.forEach(x => x.classList.toggle('active', x === b));
+  }));
+
+  const btnTalk = document.getElementById('btnTalk');
+  btnTalk.addEventListener('click', () => {
+    state.talkMode = !state.talkMode;
+    btnTalk.classList.toggle('active', state.talkMode);
+  });
+
+  document.getElementById('btnBlinkNow').addEventListener('click', () => { state.blinkPhase = 0; });
+  document.getElementById('btnNod').addEventListener('click', () => { state.nodTimer = 1.0; });
+  document.getElementById('btnShake').addEventListener('click', () => { state.hairVx += (Math.random() > 0.5 ? 1 : -1) * 3.8; });
+
+  // Microphone lip-sync
+  let micStream = null, analyser = null, freqData = null;
+  const btnMic = document.getElementById('btnMic');
+  btnMic.addEventListener('click', async () => {
+    if (state.micActive) {
+      if (micStream) micStream.getTracks().forEach(t => t.stop());
+      state.micActive = false;
+      btnMic.textContent = '🎤 マイク口パク';
+      btnMic.classList.remove('success');
+      return;
+    }
+    try {
+      micStream = await navigator.mediaDevices.getUserMedia({ audio: true });
+      const ctx = new (window.AudioContext || window.webkitAudioContext)();
+      const src = ctx.createMediaStreamSource(micStream);
+      analyser = ctx.createAnalyser();
+      analyser.fftSize = 256;
+      src.connect(analyser);
+      freqData = new Uint8Array(analyser.frequencyBinCount);
+      state.micActive = true;
+      btnMic.textContent = '🎤 マイクON';
+      btnMic.classList.add('success');
+    } catch {
+      alert('マイクへのアクセスが許可されませんでした。');
+    }
+  });
+
+  // WebM video recorder
+  let recorder = null, recChunks = [], recStart = 0;
+  const btnRec = document.getElementById('btnRec');
+  const recBadge = document.getElementById('recBadge');
+  const hintBadge = document.getElementById('hintBadge');
+  const recSec = document.getElementById('recSec');
+  btnRec.addEventListener('click', () => {
+    if (recorder && recorder.state === 'recording') {
+      recorder.stop();
+      return;
+    }
+    if (typeof MediaRecorder === 'undefined' || !canvas.captureStream) {
+      alert('このブラウザは録画機能に対応していません。');
+      return;
+    }
+    try {
+      recorder = new MediaRecorder(canvas.captureStream(30), { mimeType: 'video/webm;codecs=vp9' });
+    } catch {
+      recorder = new MediaRecorder(canvas.captureStream(30));
+    }
+    recChunks = [];
+    recorder.ondataavailable = e => { if (e.data.size > 0) recChunks.push(e.data); };
+    recorder.onstop = () => {
+      const blob = new Blob(recChunks, { type: 'video/webm' });
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(blob);
+      a.download = 'johnny_live2d.webm';
+      a.click();
+      recBadge.classList.remove('show');
+      hintBadge.style.display = '';
+      btnRec.textContent = '● 動画保存';
+      btnRec.classList.remove('recording');
+      btnRec.classList.add('primary');
+    };
+    recorder.start();
+    recStart = performance.now();
+    recBadge.classList.add('show');
+    hintBadge.style.display = 'none';
+    btnRec.textContent = '■ 停止＆保存';
+    btnRec.classList.remove('primary');
+    btnRec.classList.add('recording');
+  });
+
+  function setPointer(clientX, clientY) {
+    const r = canvas.getBoundingClientRect();
+    state.targetX = Math.max(-1, Math.min(1, ((clientX - r.left) / r.width) * 2 - 1));
+    state.targetY = Math.max(-1, Math.min(1, ((clientY - r.top) / r.height) * 2 - 1));
+    state.pointerActive = true;
+    state.lastPointerTime = performance.now();
+  }
+  canvas.addEventListener('pointermove', e => setPointer(e.clientX, e.clientY));
+  canvas.addEventListener('pointerdown', e => {
+    setPointer(e.clientX, e.clientY);
+    state.hairVx += (Math.random() > 0.5 ? 1 : -1) * 1.5;
+  });
+  canvas.addEventListener('pointerleave', () => { state.pointerActive = false; });
+  canvas.addEventListener('pointerup', () => { state.pointerActive = false; });
+
+  function resize() {
+    const dpr = Math.min(window.devicePixelRatio || 1, 2);
+    const w = Math.max(1, Math.floor(stageWrap.clientWidth * dpr));
+    const h = Math.max(1, Math.floor(stageWrap.clientHeight * dpr));
+    if (canvas.width !== w || canvas.height !== h) {
+      canvas.width = w; canvas.height = h; gl.viewport(0, 0, w, h);
+    }
+  }
+  new ResizeObserver(resize).observe(stageWrap);
+  resize();
+
+  const rects = ASSET_PATHS.rects;
+  const fpsLabel = document.getElementById('fpsLabel');
+  let lastT = performance.now(), fpsFrames = 0, fpsTimer = lastT;
+
+  function frame(now) {
+    const dt = Math.min(0.033, Math.max(0.001, (now - lastT) / 1000));
+    lastT = now;
+    const t = (now / 1000) % 628.3185;
+    const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
+
+    fpsFrames++;
+    if (now - fpsTimer > 500) {
+      fpsLabel.textContent = Math.round((fpsFrames * 1000) / (now - fpsTimer)) + ' fps';
+      fpsFrames = 0; fpsTimer = now;
+    }
+    if (recorder && recorder.state === 'recording') {
+      recSec.textContent = ((now - recStart) / 1000).toFixed(1) + 's';
+    }
+
+    const lerp = (a, b, k) => a + (b - a) * (1 - Math.exp(-k * dt));
+    const prevAx = state.angleX, prevAz = state.angleZ;
+
+    if (state.nodTimer > 0) state.nodTimer = Math.max(0, state.nodTimer - dt * 1.8);
+    const nodOffset = Math.sin(state.nodTimer * Math.PI * 2.0) * 0.45 * state.nodTimer;
+
+    if (state.auto) {
+      const isIdle = !state.pointerActive && (now - state.lastPointerTime > 1800);
+      let tx = state.targetX, ty = state.targetY;
+      if (isIdle) {
+        tx = Math.sin(t * 0.65) * 0.45 + Math.sin(t * 1.35) * 0.16;
+        ty = Math.sin(t * 0.48 + 1.1) * 0.28;
+      }
+      ty = Math.max(-1, Math.min(1, ty + nodOffset + (state.talkMode ? Math.sin(t * 4.5) * 0.10 : 0)));
+      state.angleX = lerp(state.angleX, tx, 7.5);
+      state.angleY = lerp(state.angleY, ty, 7.5);
+      state.angleZ = lerp(state.angleZ, tx * 0.55 + Math.sin(t * 0.8) * 0.14, 5.5);
+      state.bodyX = lerp(state.bodyX, tx * 0.45, 3.2);
+      state.eyeX = lerp(state.eyeX, tx, 14.0);
+      state.eyeY = lerp(state.eyeY, ty, 14.0);
+      slAx.value = state.angleX.toFixed(2);
+      slAy.value = state.angleY.toFixed(2);
+      slAz.value = state.angleZ.toFixed(2);
+    } else {
+      state.angleX = lerp(state.angleX, parseFloat(slAx.value), 12);
+      state.angleY = lerp(state.angleY, parseFloat(slAy.value) + nodOffset, 12);
+      state.angleZ = lerp(state.angleZ, parseFloat(slAz.value), 12);
+      state.bodyX = lerp(state.bodyX, state.angleX * 0.4, 5);
+      state.eyeX = state.angleX; state.eyeY = state.angleY;
+    }
+
+    vAx.textContent = state.angleX.toFixed(2);
+    vAy.textContent = state.angleY.toFixed(2);
+    vAz.textContent = state.angleZ.toFixed(2);
+
+    const breath = 0.5 + 0.5 * Math.sin(t * 1.75);
+
+    const velX = clamp((state.angleX - prevAx) / Math.max(dt, 0.016), -2.5, 2.5);
+    const velZ = clamp((state.angleZ - prevAz) / Math.max(dt, 0.016), -2.5, 2.5);
+    const hairTarget = clamp(-state.angleZ * 0.65 - velX * 0.14 - velZ * 0.16, -1.1, 1.1);
+    state.hairVx = clamp(state.hairVx + (28.0 * (hairTarget - state.hairX) - 6.8 * state.hairVx) * dt, -3.5, 3.5);
+    state.hairX = clamp(state.hairX + state.hairVx * dt, -1.15, 1.15);
+    state.hairTipVx = clamp(state.hairTipVx + (20.0 * (state.hairX * 1.1 - state.hairTipX) - 5.6 * state.hairTipVx) * dt, -3.5, 3.5);
+    state.hairTipX = clamp(state.hairTipX + state.hairTipVx * dt, -1.25, 1.25);
+    state.hairVy = clamp(state.hairVy + (24.0 * (-state.angleY * 0.25 + (breath - 0.5) * 0.35 - state.hairY) - 6.0 * state.hairVy) * dt, -3.0, 3.0);
+    state.hairY = clamp(state.hairY + state.hairVy * dt, -1.0, 1.0);
+
+    if (state.blinkPhase < 0) {
+      state.nextBlink -= dt;
+      if (state.nextBlink <= 0) { state.blinkPhase = 0; state.nextBlink = 2.4 + Math.random() * 3.4; }
+      state.blink = 0;
+    } else {
+      state.blinkPhase += dt * 7.2;
+      if (state.blinkPhase >= 2.0) { state.blinkPhase = -1; state.blink = 0; }
+      else {
+        const p = state.blinkPhase < 1.0 ? state.blinkPhase : 2.0 - state.blinkPhase;
+        state.blink = Math.sin(p * Math.PI * 0.5);
+      }
+    }
+
+    state.smile = lerp(state.smile, state.exprMode === 'smile' ? 1 : 0, 9.0);
+    state.wink = lerp(state.wink, state.exprMode === 'wink' ? 1 : 0, 10.0);
+
+    let talkTarget = state.manualMouth;
+    if (state.micActive && analyser) {
+      analyser.getByteFrequencyData(freqData);
+      let sum = 0;
+      for (let i = 2; i < 24; i++) sum += freqData[i];
+      const avg = sum / 22 / 255;
+      talkTarget = Math.max(talkTarget, Math.min(1.0, Math.max(0, (avg - 0.05) * 3.8)));
+    } else if (state.talkMode) {
+      const syl = Math.max(0, Math.sin(t * 11.5) * 0.6 + Math.sin(t * 17.3) * 0.4 + 0.25);
+      const pause = Math.sin(t * 1.7) > -0.65 ? 1.0 : 0.08;
+      talkTarget = Math.max(talkTarget, Math.min(1.0, syl * pause));
+    }
+    state.talk = lerp(state.talk, talkTarget, 20.0);
+    vMouth.textContent = state.talk.toFixed(2);
+    if (state.talkMode || state.micActive) slMouth.value = state.talk.toFixed(2);
+
+    gl.clearColor(0,0,0,0);
+    gl.clear(gl.COLOR_BUFFER_BIT);
+    gl.disable(gl.BLEND);
+    gl.useProgram(bgProg);
+    gl.bindBuffer(gl.ARRAY_BUFFER, bgBuf);
+    const bgLoc = gl.getAttribLocation(bgProg, 'aPos');
+    gl.enableVertexAttribArray(bgLoc);
+    gl.vertexAttribPointer(bgLoc, 2, gl.FLOAT, false, 0, 0);
+    gl.activeTexture(gl.TEXTURE0);
+    gl.bindTexture(gl.TEXTURE_2D, texBg);
+    gl.uniform1i(gl.getUniformLocation(bgProg, 'uBg'), 0);
+    gl.uniform2f(gl.getUniformLocation(bgProg, 'uParallax'), -state.angleX, -state.angleY);
+    gl.uniform1f(gl.getUniformLocation(bgProg, 'uTime'), t);
+    gl.uniform1i(gl.getUniformLocation(bgProg, 'uBgMode'), state.bgMode);
+    gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
+
+    gl.enable(gl.BLEND);
+    gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA);
+    gl.useProgram(charProg);
+    gl.bindBuffer(gl.ARRAY_BUFFER, meshVbo);
+    const uvLoc = gl.getAttribLocation(charProg, 'aUv');
+    gl.enableVertexAttribArray(uvLoc);
+    gl.vertexAttribPointer(uvLoc, 2, gl.FLOAT, false, 0, 0);
+    gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, meshIbo);
+
+    const bindTex = (u, tx, nm) => { gl.activeTexture(gl.TEXTURE0 + u); gl.bindTexture(gl.TEXTURE_2D, tx); gl.uniform1i(gl.getUniformLocation(charProg, nm), u); };
+    bindTex(0, texBase, 'uBase');
+    bindTex(1, texBlink, 'uBlinkTex');
+    bindTex(2, texTalk, 'uTalkTex');
+    bindTex(3, texSmile, 'uSmileTex');
+    bindTex(4, texWink, 'uWinkTex');
+
+    gl.uniform4fv(gl.getUniformLocation(charProg, 'uBlinkRect'), rects.blink);
+    gl.uniform4fv(gl.getUniformLocation(charProg, 'uTalkRect'), rects.talk);
+    gl.uniform4fv(gl.getUniformLocation(charProg, 'uSmileRect'), rects.smile);
+    gl.uniform4fv(gl.getUniformLocation(charProg, 'uWinkRect'), rects.wink);
+
+    gl.uniform1f(gl.getUniformLocation(charProg, 'uAngleX'), state.angleX);
+    gl.uniform1f(gl.getUniformLocation(charProg, 'uAngleY'), state.angleY);
+    gl.uniform1f(gl.getUniformLocation(charProg, 'uAngleZ'), state.angleZ);
+    gl.uniform1f(gl.getUniformLocation(charProg, 'uBodyX'), state.bodyX);
+    gl.uniform1f(gl.getUniformLocation(charProg, 'uBreath'), breath);
+    gl.uniform1f(gl.getUniformLocation(charProg, 'uHairX'), state.hairX);
+    gl.uniform1f(gl.getUniformLocation(charProg, 'uHairY'), state.hairY);
+    gl.uniform1f(gl.getUniformLocation(charProg, 'uHairTipX'), state.hairTipX);
+    gl.uniform1f(gl.getUniformLocation(charProg, 'uHairAmp'), state.hairAmp);
+    gl.uniform1f(gl.getUniformLocation(charProg, 'uBlink'), state.blink);
+    gl.uniform1f(gl.getUniformLocation(charProg, 'uTalk'), state.talk);
+    gl.uniform1f(gl.getUniformLocation(charProg, 'uSmile'), state.smile);
+    gl.uniform1f(gl.getUniformLocation(charProg, 'uWink'), state.wink);
+    gl.uniform2f(gl.getUniformLocation(charProg, 'uEyeLook'), state.eyeX, state.eyeY);
+    gl.uniform1f(gl.getUniformLocation(charProg, 'uTime'), t);
+
+    gl.drawElements(gl.TRIANGLES, indices.length, gl.UNSIGNED_SHORT, 0);
+    requestAnimationFrame(frame);
+  }
+  requestAnimationFrame(frame);
+})();
+</script>
+</body>
+</html>
